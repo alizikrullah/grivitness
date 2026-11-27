@@ -40,6 +40,7 @@ import {
   useUpdateGoal,
   useUpdateNotificationSettings,
 } from '@/services/misc.service';
+import { HealthConnectCard } from '@/components/features/HealthConnectCard';
 import { PlanCard } from '@/components/features/PlanCard';
 import { ReminderRow } from '@/components/features/ReminderRow';
 import { ReminderSheet, type ReminderKind } from '@/components/features/ReminderSheet';
@@ -212,6 +213,10 @@ export default function ProfileScreen() {
       ) : null}
 
       {goal.data ? <PlanCard goal={goal.data} targets={summary.data?.targets} /> : null}
+
+      <SectionHeader title="Jam tangan" />
+
+      <HealthConnectCard />
 
       <SectionHeader title="Pengingat" />
 

@@ -27,6 +27,7 @@ import {
   CHAT_ROLE,
   FOOD_DAY_STATUS,
   GENDER,
+  HC_IMPORT_OUTCOME,
   MEAL_TYPE,
   WORKOUT_CATEGORY,
   WORKOUT_INTENSITY,
@@ -570,7 +571,7 @@ export const collections: CollectionDef[] = [
     collection: 'step_logs',
     typeName: 'StepLogRecord',
     icon: 'directions_walk',
-    note: 'Langkah kaki harian dari pedometer. Satu baris per user per hari.',
+    note: 'Langkah kaki harian: isian user, pedometer HP, atau sinkron Health Connect (angka jam). Satu baris per user per hari.',
     fields: [
       pk(),
       userFk('step_logs'),
@@ -590,7 +591,7 @@ export const collections: CollectionDef[] = [
     collection: 'device_energy_logs',
     typeName: 'DeviceEnergyLogRecord',
     icon: 'watch',
-    note: 'Kalori smartwatch user, satu baris per user per hari. Kalori AKTIF-nya cuma menambah BMR x PAL plus olahraga kalau melebihi gerak harian di PAR pekerjaan dan sesi yang terekam jam. Angka total diubah dulu jadi aktif (total dikurangi BMR).',
+    note: 'Kalori smartwatch user, satu baris per user per hari, diisi user atau sinkron Health Connect. Kalori AKTIF-nya cuma menambah BMR x PAL plus olahraga kalau melebihi gerak harian di PAR pekerjaan dan sesi yang terekam jam. Angka total diubah dulu jadi aktif (total dikurangi BMR x 1,2, istirahat versi jam).',
     fields: [
       pk(),
       userFk('device_energy_logs'),
@@ -609,7 +610,7 @@ export const collections: CollectionDef[] = [
         field: 'bmr_kcal',
         type: 'integer',
         nullable: true,
-        note: 'BMR yang ditambahkan ke active_kcal untuk memperoleh total_kcal. Disimpan supaya angka turunannya bisa ditelusuri kembali, bukan dipercaya begitu saja.',
+        note: 'Istirahat versi jam (BMR x 1,2) yang ditambahkan ke active_kcal untuk memperoleh total_kcal. Baris sebelum backend 0.15.0 berisi BMR saja. Disimpan supaya angka turunannya bisa ditelusuri kembali, bukan dipercaya begitu saja.',
       },
       {
         field: 'source',
@@ -830,6 +831,46 @@ export const collections: CollectionDef[] = [
         field: 'forgotten_at',
         type: 'timestamp',
         note: 'Catatan yang DIBUAT sebelum waktu ini diabaikan saat menyusun ingatan. Catatan sesudahnya membangun ingatan dari nol.',
+      },
+      createdAt(),
+    ],
+  },
+
+  {
+    collection: 'health_connect_imports',
+    typeName: 'HealthConnectImportRecord',
+    icon: 'sync',
+    note: 'Sesi olahraga Health Connect yang sudah diproses sinkron, satu baris per record. Penjaga anti-dobel: sesi yang sudah pernah diproses, termasuk yang lalu dihapus user, tidak diimpor ulang.',
+    fields: [
+      pk(),
+      userFk('health_connect_imports'),
+      {
+        field: 'record_id',
+        type: 'string',
+        maxLength: 255,
+        note: 'metadata.id ExerciseSessionRecord dari Health Connect.',
+      },
+      {
+        field: 'user_key',
+        type: 'string',
+        maxLength: 320,
+        unique: true,
+        hidden: true,
+        note: '"{user_id}:{record_id}". Satu baris per record, dijamin unik oleh database.',
+      },
+      enumField('outcome', HC_IMPORT_OUTCOME, {
+        note: 'CREATED: dibuatkan workout_logs baru. DUPLICATE: sudah ada catatan manual atau foto di jam yang sama, tidak dibuat.',
+      }),
+      {
+        field: 'workout_log_id',
+        type: 'uuid',
+        nullable: true,
+        note: 'Catatan olahraga yang dibuat atau yang dianggap sama. Sengaja tanpa relasi: tetap tersimpan walau catatannya dihapus, supaya sesinya tidak diimpor ulang.',
+      },
+      {
+        field: 'started_at',
+        type: 'timestamp',
+        note: 'Jam mulai sesi menurut Health Connect.',
       },
       createdAt(),
     ],

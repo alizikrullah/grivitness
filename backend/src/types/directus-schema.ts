@@ -275,7 +275,10 @@ export interface WorkoutLogRecord {
   created_at: TimestampString | null;
 }
 
-/** Langkah kaki harian dari pedometer. Satu baris per user per hari. */
+/**
+ * Langkah kaki harian: isian user, pedometer HP, atau sinkron Health Connect (angka jam).
+ * Satu baris per user per hari.
+ */
 export interface StepLogRecord {
   id: string;
   /** Pemilik data ini */
@@ -295,9 +298,10 @@ export interface StepLogRecord {
 }
 
 /**
- * Kalori smartwatch user, satu baris per user per hari. Kalori AKTIF-nya cuma menambah BMR
- * x PAL plus olahraga kalau melebihi gerak harian di PAR pekerjaan dan sesi yang terekam
- * jam. Angka total diubah dulu jadi aktif (total dikurangi BMR).
+ * Kalori smartwatch user, satu baris per user per hari, diisi user atau sinkron Health
+ * Connect. Kalori AKTIF-nya cuma menambah BMR x PAL plus olahraga kalau melebihi gerak
+ * harian di PAR pekerjaan dan sesi yang terekam jam. Angka total diubah dulu jadi aktif
+ * (total dikurangi BMR x 1,2, istirahat versi jam).
  */
 export interface DeviceEnergyLogRecord {
   id: string;
@@ -315,7 +319,8 @@ export interface DeviceEnergyLogRecord {
    */
   active_kcal: number | null;
   /**
-   * BMR yang ditambahkan ke active_kcal untuk memperoleh total_kcal. Disimpan supaya angka
+   * Istirahat versi jam (BMR x 1,2) yang ditambahkan ke active_kcal untuk memperoleh
+   * total_kcal. Baris sebelum backend 0.15.0 berisi BMR saja. Disimpan supaya angka
    * turunannya bisa ditelusuri kembali, bukan dipercaya begitu saja.
    */
   bmr_kcal: number | null;
@@ -527,6 +532,35 @@ export interface FoodMemoryForgetRecord {
 }
 
 /**
+ * Sesi olahraga Health Connect yang sudah diproses sinkron, satu baris per record. Penjaga
+ * anti-dobel: sesi yang sudah pernah diproses, termasuk yang lalu dihapus user, tidak
+ * diimpor ulang.
+ */
+export interface HealthConnectImportRecord {
+  id: string;
+  /** Pemilik data ini */
+  user_id: string;
+  /** metadata.id ExerciseSessionRecord dari Health Connect. */
+  record_id: string;
+  /** "{user_id}:{record_id}". Satu baris per record, dijamin unik oleh database. */
+  user_key: string;
+  /**
+   * CREATED: dibuatkan workout_logs baru. DUPLICATE: sudah ada catatan manual atau foto di
+   * jam yang sama, tidak dibuat.
+   */
+  outcome: 'CREATED' | 'DUPLICATE';
+  /**
+   * Catatan olahraga yang dibuat atau yang dianggap sama. Sengaja tanpa relasi: tetap
+   * tersimpan walau catatannya dihapus, supaya sesinya tidak diimpor ulang.
+   */
+  workout_log_id: string | null;
+  /** Jam mulai sesi menurut Health Connect. */
+  started_at: TimestampString;
+  /** Diisi otomatis oleh Directus saat item dibuat */
+  created_at: TimestampString | null;
+}
+
+/**
  * Riwayat percakapan dengan asisten AI. Satu percakapan berjalan per user, diurutkan
  * menurut created_at.
  */
@@ -665,6 +699,7 @@ export type UserOwnedCollection =
   | 'sick_periods'
   | 'rest_days'
   | 'food_memory_forgets'
+  | 'health_connect_imports'
   | 'chat_messages'
   | 'streaks'
   | 'notification_settings'
@@ -691,6 +726,7 @@ export interface DirectusSchema {
   sick_periods: SickPeriodRecord[];
   rest_days: RestDayRecord[];
   food_memory_forgets: FoodMemoryForgetRecord[];
+  health_connect_imports: HealthConnectImportRecord[];
   chat_messages: ChatMessageRecord[];
   streaks: StreakRecord[];
   notification_settings: NotificationSettingsRecord[];

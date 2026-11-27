@@ -431,6 +431,27 @@ export const calculateTDEE = (input: TdeeInput): TdeeBreakdown => {
 // KALORI KELUAR HARIAN, DENGAN ATAU TANPA JAM TANGAN
 // ============================================================
 
+/**
+ * Istirahat versi jam: RMR = BMR Mifflin-St Jeor x 1,2.
+ *
+ * Dibaca dari mesin kalori jam Huawei (TruSport EE, libtrusport_ee.so, fungsi
+ * Rmr_GetAnthropometric) di Huawei Health 17.0.10.330, dibongkar 27 Nov 2026
+ * atas permintaan pemilik. Di setiap interval mesin itu menghitung istirahat =
+ * RMR x detik / 86.400, total = maks(kotor, istirahat), aktif = total -
+ * istirahat, untuk sesi olahraga DAN sepanjang hari. Jadi kalori AKTIF jam
+ * diukur di atas 1,2 x BMR, bukan di atas BMR, dan kalori TOTAL sesi = aktif +
+ * 1,2 x BMR x durasi.
+ *
+ * Lari 24 Nov 2026: aktif 177, 45:03, BMR 1.851. 177 + 2.221,5 x 2.703 /
+ * 86.400 = 246,5, Huawei menulis 248; sisa 1-2 kkal datang dari profil di app
+ * Huawei yang berbeda dari profil GriviTness. Dengan BMR saja hasilnya 235.
+ */
+export const FAKTOR_ISTIRAHAT_JAM = 1.2;
+
+/** Istirahat versi jam selama sekian menit: BMR x 1,2 x menit / 1.440. */
+export const istirahatJam = (bmr: number, menit: number): number =>
+  (bmr * FAKTOR_ISTIRAHAT_JAM * Math.max(menit, 0)) / MENIT_SEHARI;
+
 /** Angka jam tangan satu hari, seperti tersimpan di device_energy_logs. */
 export interface DeviceEnergy {
   total_kcal: number;
@@ -442,12 +463,12 @@ export interface DeviceEnergy {
  * Kalori AKTIF jam tangan hari itu.
  *
  * Kalau user memasukkan kalori aktif, itu yang dipakai. Kalau yang dimasukkan
- * angka total, BMR dikurangkan dulu: angka total jam adalah istirahat (taksiran
- * BMR versi jam) ditambah aktif, dan istirahatnya sudah ditanggung BMR x PAL di
- * rumus. Tidak pernah negatif.
+ * angka total, istirahat versi jam (BMR x 1,2 sehari, FAKTOR_ISTIRAHAT_JAM)
+ * dikurangkan dulu: angka total jam adalah istirahat itu ditambah aktif, dan
+ * istirahatnya sudah ditanggung BMR x PAL di rumus. Tidak pernah negatif.
  */
 export const activeKcalFromDevice = (device: DeviceEnergy, bmr: number): number =>
-  Math.max(Math.round(device.active_kcal ?? device.total_kcal - bmr), 0);
+  Math.max(Math.round(device.active_kcal ?? device.total_kcal - bmr * FAKTOR_ISTIRAHAT_JAM), 0);
 
 export interface DailyOutInput {
   /** Null selama profil belum diisi atau user belum pernah menimbang. */
@@ -549,14 +570,19 @@ export interface DailyOut {
 }
 
 /**
- * PAR duduk tenang, alas gerak harian di dalam PAR pekerjaan. PERKIRAAN
- * APLIKASI: tabel PAR FAO/WHO/UNU 2001 (Annex 5) menaruh duduk di sekitar 1,3
- * sampai 1,5, dan 1,4 titik tengahnya. Selisih PAR pekerjaan di atas angka ini
- * adalah jalan dan gerak kecil sepanjang hari yang sudah dibayar rumus.
- * Menggesernya 1,3 sampai 1,5 mengubah rata-rata keluar pemilik 48 hari cuma
- * 3.006 sampai 3.068 kkal.
+ * Titik nol kalori aktif jam, dinyatakan sebagai PAR. Selisih PAR pekerjaan di
+ * atas angka ini adalah jalan dan gerak kecil sepanjang hari yang sudah
+ * dibayar rumus, dan yang juga diukur jam sebagai kalori aktif.
+ *
+ * Sama dengan FAKTOR_ISTIRAHAT_JAM: jam Huawei mengukur kalori aktif di atas
+ * 1,2 x BMR, jadi bagian PAR pekerjaan di atas 1,2 adalah gerak yang sudah
+ * tertangkap di angka aktif itu. Sampai backend 0.14.0 nilainya 1,4, PERKIRAAN
+ * titik tengah PAR duduk 1,3 sampai 1,5 (FAO/WHO/UNU 2001, Annex 5), dipasang
+ * waktu cara jam mengukur belum diketahui; ruangnya kekecilan, jadi jalan kecil
+ * sebesar 0,2 x BMR per menit sisa hari ikut terbayar lagi dari angka jam.
+ * Diganti 27 Nov 2026 atas persetujuan pemilik.
  */
-const PAR_DASAR = 1.4;
+const PAR_DASAR = FAKTOR_ISTIRAHAT_JAM;
 
 /**
  * Kalori keluar satu hari. SATU-SATUNYA tempat aturan ini ditulis; beranda,
@@ -581,9 +607,9 @@ const PAR_DASAR = 1.4;
  * dikurangkan dari aktif jam supaya tidak dobel.
  *
  * Contoh 30 Sep 2026: BMR 1.866, tidur 350 menit, olahraga 96 menit terekam
- * jam 250 kkal, aktif jam 367. Ruang 1.866 x 0,2 x 994 / 1.440 = 258, jadi
- * 367 - 258 - 250 di bawah nol dan jam tidak menambah: keluar 2.639 + 250 =
- * 2.889 kkal. Versi lama 3.006.
+ * jam 250 kkal, aktif jam 367. Ruang 1.866 x 0,4 x 994 / 1.440 = 515, jadi
+ * aktif jam habis di dalam ruang dan jam tidak menambah: keluar 2.639 + 250 =
+ * 2.889 kkal. Versi yang menambahkan aktif jam penuh: 3.006.
  *
  * Kalori olahraga MANUAL adalah angka TOTAL dari jam: sudah termasuk
  * istirahat selama sesi, jadi menit sesinya dikeluarkan dari partisi
@@ -655,12 +681,12 @@ export const dailyCaloriesOut = (input: DailyOutInput): DailyOut => {
   const ruang =
     (input.bmr * Math.max(ACTIVITY_PAR[input.activityLevel] - PAR_DASAR, 0) * sisa) / MENIT_SEHARI;
 
-  // Kalori sesi terekam jam. Yang MANUAL angka total, termasuk istirahat selama
-  // sesi; kalori aktif jam tidak memuat istirahat itu, jadi yang dikurangkan
-  // dari aktif jam cuma bagian geraknya.
+  // Kalori sesi terekam jam. Yang MANUAL angka total, termasuk istirahat versi
+  // jam selama sesi (BMR x 1,2); kalori aktif jam tidak memuat istirahat itu,
+  // jadi yang dikurangkan dari aktif jam cuma bagian geraknya.
   const sesiJam = input.workoutCalories - input.untrackedWorkoutCalories;
   const menitTotalJam = Math.max(menitTotal - (input.untrackedGrossWorkoutMinutes ?? 0), 0);
-  const sesiJamAktif = Math.max(sesiJam - (input.bmr * menitTotalJam) / MENIT_SEHARI, 0);
+  const sesiJamAktif = Math.max(sesiJam - istirahatJam(input.bmr, menitTotalJam), 0);
 
   const tambahan = Math.max(Math.round(aktif - ruang - sesiJamAktif), 0);
   const keluar = tanpaJam + tambahan;

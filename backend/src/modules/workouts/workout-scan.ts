@@ -1,4 +1,5 @@
 import type { DistanceKind, WorkoutMeasure } from '../../constants/enums.js';
+import { istirahatJam } from '../../utils/calories.js';
 
 /**
  * Isi form olahraga dari screenshot aplikasi jam atau aplikasi lari.
@@ -41,8 +42,8 @@ export interface WorkoutScanResult {
   training_effect: number | null;
   /**
    * Kalori TOTAL sesi, angka yang biasa diisi user (termasuk istirahat
-   * selama sesi). Kalau layar cuma menampilkan kalori aktif, istirahatnya
-   * ditambahkan dari BMR supaya tetap satu jenis angka.
+   * selama sesi). Kalau layar cuma menampilkan kalori aktif, istirahat versi
+   * jam (BMR x 1,2, istirahatJam) ditambahkan supaya tetap satu jenis angka.
    */
   calories_total: number | null;
   /** Peringatan yang perlu dicek user sebelum menyimpan. */
@@ -164,10 +165,11 @@ export const normalisasiScan = (
   const aktif = bulat(angka(raw.active_kcal, 0, 20_000));
   let kalori = total;
   if (kalori === null && aktif !== null) {
-    // Layar cuma menampilkan kalori aktif: istirahat selama sesi ditambahkan
-    // dari BMR, supaya yang tersimpan tetap angka total seperti biasanya.
+    // Layar cuma menampilkan kalori aktif: istirahat versi jam selama sesi
+    // (BMR x 1,2, cara jam Huawei menghitung totalnya) ditambahkan, supaya yang
+    // tersimpan tetap angka total seperti biasanya.
     kalori =
-      bmr !== null && durasi !== null ? aktif + Math.round((bmr / 1440) * (durasi / 60)) : aktif;
+      bmr !== null && durasi !== null ? aktif + Math.round(istirahatJam(bmr, durasi / 60)) : aktif;
   }
   if (total !== null && aktif !== null && aktif > total) {
     peringatan.push('Kalori aktif lebih besar dari kalori total. Cek lagi angkanya.');

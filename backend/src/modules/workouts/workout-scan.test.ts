@@ -65,10 +65,10 @@ describe('normalisasiScan', () => {
     expect(hasil.warnings[0]).toContain('tidak cocok');
   });
 
-  it('cuma kalori aktif: istirahat selama sesi ditambahkan dari BMR', () => {
+  it('cuma kalori aktif: istirahat versi jam (BMR x 1,2) selama sesi ditambahkan', () => {
     const hasil = normalisasiScan({ ...HUAWEI, total_kcal: null }, PILIHAN, HARI_INI, BMR);
-    // 289 + 1.876 / 1.440 x 44,75 menit = 289 + 58
-    expect(hasil.calories_total).toBe(347);
+    // 289 + 1.876 x 1,2 / 1.440 x 44,75 menit = 289 + 70. Dengan BMR saja 347.
+    expect(hasil.calories_total).toBe(359);
   });
 
   it('tanggal yang belum terjadi tidak dipakai', () => {

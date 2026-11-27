@@ -22,6 +22,7 @@ import { colors, metricColors } from '@/constants/colors';
 import { DAY_STATUS_LABEL } from '@/constants/labels';
 import { radius, spacing } from '@/constants/theme';
 import { useCalendarDays, useDailySummary } from '@/services/misc.service';
+import { useHealthConnectStore } from '@/stores/health-connect.store';
 import { dayPhrase, navDateLabel, shiftDays, todayWIB, weekdayMon } from '@/utils/date';
 import { duration, kg, thousands, volume } from '@/utils/format';
 
@@ -195,6 +196,7 @@ export default function LogHubScreen() {
   const buka = (layar: Layar) => router.push({ pathname: layar, params: { date: tanggal } });
 
   const segarkan = () => {
+    void useHealthConnectStore.getState().sinkron({ paksa: true });
     void summary.refetch();
     void pekan.refetch();
   };

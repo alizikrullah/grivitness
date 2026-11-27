@@ -4,6 +4,7 @@ import { directus } from '../../config/directus.js';
 import type { CalorieSource, DistanceKind, WorkoutIntensity } from '../../constants/enums.js';
 import { withRetry } from '../../data/retry.js';
 import { forUser } from '../../data/scoped.js';
+import type { UnitOfWork } from '../../data/unit-of-work.js';
 import { loadUserMetrics } from '../../data/user-metrics.js';
 import type {
   CustomWorkoutRecord,
@@ -356,6 +357,12 @@ const resolveSumber = async (
 export const create = async (
   userId: string,
   data: CreateWorkoutDto,
+  /**
+   * Untuk sinkron Health Connect: tx supaya catatan impornya ikut dibatalkan
+   * kalau salah satu gagal, catatStreak false karena streak dihitung dari
+   * user yang mencatat, bukan dari app yang dibuka.
+   */
+  opsi: { tx?: UnitOfWork; catatStreak?: boolean } = {},
 ): Promise<WorkoutLogWithKind> => {
   const ukuran = ukuranDari(data);
   const sumber = await resolveSumber(userId, ukuran);
@@ -364,7 +371,7 @@ export const create = async (
     data.duration_seconds ??
     (data.duration_minutes !== undefined ? data.duration_minutes * 60 : undefined);
 
-  const log = await forUser(userId).create('workout_logs', {
+  const log = await forUser(userId, opsi.tx).create('workout_logs', {
     workout_library_id: data.workout_library_id ?? null,
     custom_workout_id: data.custom_workout_id ?? null,
     workout_name: sumber.workout_name,
@@ -397,7 +404,7 @@ export const create = async (
     logged_at: data.logged_at ?? todayInJakarta(),
   });
 
-  await recordActivitySafely(userId);
+  if (opsi.catatStreak !== false) await recordActivitySafely(userId);
 
   return { ...log, distance_kind: sumber.distance_kind };
 };

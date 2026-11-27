@@ -2,6 +2,7 @@ import { forUser } from '../../data/scoped.js';
 import { loadUserMetrics } from '../../data/user-metrics.js';
 import type { DeviceEnergyLogRecord } from '../../types/directus-schema.js';
 import { AppError } from '../../utils/api-error.js';
+import { FAKTOR_ISTIRAHAT_JAM } from '../../utils/calories.js';
 import { dailyKey, todayInJakarta } from '../../utils/daily-key.js';
 import { type DateRangeDto, dateRangeFilter } from '../../utils/query.js';
 import { recordActivitySafely } from '../streaks/streaks.service.js';
@@ -11,14 +12,15 @@ import type { CreateDeviceEnergyDto } from './device-energy.validation.js';
  * Kalori keluar harian menurut smartwatch user.
  *
  * User memasukkan SALAH SATU dari dua angka, tergantung apa yang ditampilkan
- * perangkatnya: kalori total, atau kalori aktif saja. Untuk yang aktif, BMR
- * ditambahkan di sini karena kalori aktif memang mengukur pengeluaran di ATAS
- * istirahat, sehingga metabolisme basalnya justru bagian yang belum terhitung.
+ * perangkatnya: kalori total, atau kalori aktif saja. Untuk yang aktif,
+ * istirahat versi jam (BMR x 1,2, FAKTOR_ISTIRAHAT_JAM) ditambahkan di sini
+ * karena kalori aktif mengukur pengeluaran di ATAS istirahat itu, sehingga
+ * istirahatnya justru bagian yang belum terhitung.
  *
  * Di summary, kalori AKTIF-nya cuma menambah BMR x PAL plus olahraga kalau
  * MELEBIHI gerak harian yang sudah ada di PAR pekerjaan dan sesi yang terekam
  * jam (workout_logs.tracked_by_device). Angka total diubah dulu jadi aktif
- * dengan mengurangkan BMR. Aturan lengkapnya, dan kenapa versi yang memakai
+ * dengan mengurangkan BMR x 1,2. Aturan lengkapnya, dan kenapa versi yang memakai
  * angka jam sebagai PENGGANTI rumus atau menambahkannya penuh keliru, ada di
  * dailyCaloriesOut (utils/calories.ts).
  */
@@ -33,6 +35,11 @@ import type { CreateDeviceEnergyDto } from './device-energy.validation.js';
 export const save = async (
   userId: string,
   data: CreateDeviceEnergyDto,
+  /**
+   * catatStreak false untuk sinkron otomatis Health Connect: streak dihitung
+   * dari user yang mencatat, bukan dari app yang dibuka.
+   */
+  opsi: { catatStreak?: boolean } = {},
 ): Promise<DeviceEnergyLogRecord> => {
   const loggedAt = data.logged_at ?? todayInJakarta();
 
@@ -44,17 +51,18 @@ export const save = async (
   ]);
 
   /**
-   * Kalori aktif diubah jadi total dengan menambahkan BMR.
+   * Kalori aktif diubah jadi total dengan menambahkan istirahat versi jam.
    *
    * Banyak jam tangan HANYA menampilkan kalori aktif, jadi memaksa user
    * menyediakan angka total berarti fiturnya tidak bisa dipakai sama sekali di
    * perangkat seperti itu. Yang dijumlahkan di sini bukan dua pengukuran yang
-   * tumpang tindih: kalori aktif memang mengukur pengeluaran DI ATAS istirahat,
-   * jadi BMR adalah bagian yang justru belum terhitung.
+   * tumpang tindih: kalori aktif memang mengukur pengeluaran DI ATAS istirahat.
+   * Istirahatnya BMR x 1,2, cara jam Huawei menghitung totalnya sendiri (lihat
+   * FAKTOR_ISTIRAHAT_JAM); dengan BMR saja totalnya 0,2 x BMR di bawah angka jam.
    *
-   * BMR-nya taksiran Mifflin-St Jeor, bukan pengukuran. Karena itu ia disimpan
-   * bersama angka aktifnya, supaya total yang tersimpan bisa ditelusuri kembali
-   * dan tidak jadi angka jadi tanpa asal-usul.
+   * BMR-nya taksiran Mifflin-St Jeor, bukan pengukuran. Karena itu istirahat
+   * yang ditambahkan disimpan bersama angka aktifnya (bmr_kcal), supaya total
+   * yang tersimpan bisa ditelusuri kembali dan tidak jadi angka tanpa asal-usul.
    */
   if (data.active_kcal !== undefined && metrics.bmr === null) {
     throw AppError.badRequest(
@@ -82,7 +90,7 @@ export const save = async (
     );
   }
 
-  const bmr = metrics.bmr === null ? null : Math.round(metrics.bmr);
+  const istirahat = metrics.bmr === null ? null : Math.round(metrics.bmr * FAKTOR_ISTIRAHAT_JAM);
 
   /**
    * Zod sudah memastikan tepat satu dari keduanya terisi, tapi diperiksa ulang
@@ -109,14 +117,14 @@ export const save = async (
       ...keterangan,
     };
   } else {
-    if (bmr === null) {
+    if (istirahat === null) {
       throw AppError.badRequest('Metabolisme istirahatmu belum bisa dihitung');
     }
 
     isi = {
-      total_kcal: bmr + aktif,
+      total_kcal: istirahat + aktif,
       active_kcal: aktif,
-      bmr_kcal: bmr,
+      bmr_kcal: istirahat,
       ...keterangan,
     };
   }
@@ -129,7 +137,7 @@ export const save = async (
         user_date_key: dailyKey(userId, loggedAt),
       });
 
-  await recordActivitySafely(userId);
+  if (opsi.catatStreak !== false) await recordActivitySafely(userId);
 
   return log;
 };

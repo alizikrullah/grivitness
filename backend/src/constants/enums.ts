@@ -129,6 +129,19 @@ export const WORKOUT_DAY_STATUS = ['REST', 'SICK'] as const;
 export type WorkoutDayStatus = (typeof WORKOUT_DAY_STATUS)[number];
 
 /**
+ * Nasib satu sesi olahraga Health Connect saat sinkron.
+ *
+ *   CREATED    dibuatkan catatan olahraga baru.
+ *   DUPLICATE  sudah ada catatan manual atau foto di jam yang sama, jadi
+ *              tidak dibuat lagi.
+ *
+ * Dua-duanya dicatat di health_connect_imports, supaya sesi yang sudah
+ * diproses (termasuk yang kemudian dihapus user) tidak diimpor ulang.
+ */
+export const HC_IMPORT_OUTCOME = ['CREATED', 'DUPLICATE'] as const;
+export type HcImportOutcome = (typeof HC_IMPORT_OUTCOME)[number];
+
+/**
  * PAR (Physical Activity Ratio) untuk SISA hari, jam yang tidak terpakai untuk
  * tidur atau olahraga.
  *

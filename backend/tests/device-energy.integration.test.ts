@@ -3,7 +3,7 @@ import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { createApp } from '../src/app.js';
-import { dailyCaloriesOut } from '../src/utils/calories.js';
+import { FAKTOR_ISTIRAHAT_JAM, dailyCaloriesOut } from '../src/utils/calories.js';
 import { todayInJakarta } from '../src/utils/daily-key.js';
 import { cleanupTestUsers, testEmail } from './helpers/directus-cleanup.js';
 
@@ -11,7 +11,8 @@ import { cleanupTestUsers, testEmail } from './helpers/directus-cleanup.js';
  * Aturan kalori smartwatch sejak backend 0.14.0: BMR x PAL ditambah SEMUA
  * olahraga, lalu kalori AKTIF jam cuma menambah bagian yang melebihi ruang
  * gerak harian di PAR pekerjaan dan bagian gerak sesi yang terekam jam. Angka
- * total diubah dulu jadi aktif (total dikurangi BMR).
+ * total diubah dulu jadi aktif (sejak 0.15.0 total dikurangi BMR x 1,2,
+ * istirahat versi jam Huawei).
  *
  * Versi pertama memakai angka jam sebagai PENGGANTI rumus, dan hari jamnya
  * dilepas jatuh ke sekitar BMR; backend 0.8.0 sampai 0.13.0 menambahkan aktif
@@ -105,36 +106,43 @@ describe('POST /api/device-energy', () => {
     expect(res.body.error.message).toMatch(/kalori aktif/i);
   });
 
-  it('mengubah kalori aktif jadi total dengan menambahkan BMR', async () => {
+  it('mengubah kalori aktif jadi total dengan menambahkan istirahat versi jam (BMR x 1,2)', async () => {
     // Banyak jam tangan HANYA punya angka ini. Kalori aktif mengukur
-    // pengeluaran di ATAS istirahat, jadi BMR adalah bagian yang justru belum
-    // terhitung, bukan penjumlahan yang tumpang tindih.
-    const res = await request(app)
-      .post('/api/device-energy')
-      .set(auth())
-      .send({ active_kcal: 620, logged_at: hariIni });
+    // pengeluaran di ATAS istirahat, jadi istirahatnya adalah bagian yang
+    // justru belum terhitung, bukan penjumlahan yang tumpang tindih. Jam Huawei
+    // menghitung istirahat itu BMR x 1,2.
+    const [res, profil] = await Promise.all([
+      request(app)
+        .post('/api/device-energy')
+        .set(auth())
+        .send({ active_kcal: 620, logged_at: hariIni }),
+      request(app).get('/api/users/me/profile').set(auth()),
+    ]);
 
     expect(res.status).toBe(201);
+    expect(profil.status).toBe(200);
 
     const d = res.body.data;
+    const bmr = profil.body.data.bmr as number;
 
     expect(d.active_kcal).toBe(620);
 
     // BMR-nya tidak dipatok angka mati supaya test tidak pecah sendiri saat
     // usia user uji bertambah setahun. Yang dijamin: nilainya masuk akal, dan
     // totalnya benar-benar hasil penjumlahan keduanya.
-    expect(d.bmr_kcal).toBeGreaterThan(1500);
-    expect(d.bmr_kcal).toBeLessThan(2100);
+    expect(bmr).toBeGreaterThan(1500);
+    expect(bmr).toBeLessThan(2100);
+    expect(d.bmr_kcal).toBe(Math.round(bmr * FAKTOR_ISTIRAHAT_JAM));
     expect(d.total_kcal).toBe(d.bmr_kcal + 620);
 
-    bmrUji = d.bmr_kcal as number;
+    bmrUji = bmr;
   });
 
   it('menolak kalau kedua angka dikirim sekaligus', async () => {
     const res = await request(app)
       .post('/api/device-energy')
       .set(auth())
-      .send({ total_kcal: 2400, active_kcal: 620, logged_at: hariIni });
+      .send({ total_kcal: 3200, active_kcal: 620, logged_at: hariIni });
 
     expect(res.status).toBe(400);
   });
@@ -162,10 +170,10 @@ describe('POST /api/device-energy', () => {
     const res = await request(app)
       .post('/api/device-energy')
       .set(auth())
-      .send({ total_kcal: 2400, logged_at: hariIni });
+      .send({ total_kcal: 3200, logged_at: hariIni });
 
     expect(res.status).toBe(201);
-    expect(res.body.data.total_kcal).toBe(2400);
+    expect(res.body.data.total_kcal).toBe(3200);
 
     // Menimpa entri yang tadinya hasil turunan harus ikut membersihkan jejaknya,
     // kalau tidak barisnya menyimpan dua cerita yang saling bertentangan.
@@ -192,11 +200,11 @@ describe('calories_out pada ringkasan harian', () => {
     const d = ringkasan.body.data;
 
     expect(d.calories_out_source).toBe('device');
-    expect(d.device_kcal).toBe(2400);
+    expect(d.device_kcal).toBe(3200);
     expect(d.energy.scale_correction).toBeNull();
 
-    // Yang tersimpan angka TOTAL 2400, jadi aktifnya 2400 dikurangi BMR, dan
-    // dari situ cuma yang melebihi ruang gerak PAR pekerjaan yang ditambahkan.
+    // Yang tersimpan angka TOTAL 3200, jadi aktifnya 3200 dikurangi BMR x 1,2,
+    // dan dari situ cuma yang melebihi ruang gerak PAR pekerjaan yang ditambahkan.
     const kosong = {
       workoutMinutes: 0,
       workoutCalories: 0,
@@ -204,10 +212,10 @@ describe('calories_out pada ringkasan harian', () => {
       grossWorkoutMinutes: 0,
       untrackedGrossWorkoutMinutes: 0,
     };
-    const h = harapan(bmrUji, kosong, { total_kcal: 2400, active_kcal: null });
+    const h = harapan(bmrUji, kosong, { total_kcal: 3200, active_kcal: null });
     expect(d.energy.device_active_kcal).toBe(h.device_active_kcal);
     expect(d.energy.device_active_kcal).toBeGreaterThan(0);
-    expect(d.energy.device_active_kcal).toBeLessThan(2400 - bmrUji);
+    expect(d.energy.device_active_kcal).toBeLessThan(3200 - bmrUji * FAKTOR_ISTIRAHAT_JAM);
     // Belum ada olahraga: metabolisme dan pekerjaan ditambah kelebihan jam.
     expect(d.calories_out).toBe(h.calories_out);
     expect(d.calories_out).toBe(d.energy.baseline + d.energy.device_active_kcal);
@@ -216,7 +224,7 @@ describe('calories_out pada ringkasan harian', () => {
   });
 
   it('sesi terekam jam dikurangkan dari aktif jam, olahraga tanpa jam ditambahkan', async () => {
-    // Terekam jam: bagian geraknya sudah ada di dalam 2400, jadi dikurangkan
+    // Terekam jam: bagian geraknya sudah ada di dalam 3200, jadi dikurangkan
     // dari aktif jam supaya tidak dobel.
     const terekam = await request(app).post('/api/workouts').set(auth()).send({
       workout_name: 'Jalan santai',
@@ -259,7 +267,7 @@ describe('calories_out pada ringkasan harian', () => {
         grossWorkoutMinutes: 70,
         untrackedGrossWorkoutMinutes: 40,
       },
-      { total_kcal: 2400, active_kcal: null },
+      { total_kcal: 3200, active_kcal: null },
     );
     expect(d.energy.workout_calories).toBe(350);
     expect(d.energy.device_active_kcal).toBe(h.device_active_kcal);
@@ -406,7 +414,9 @@ describe('hari jalan kaki pakai jam, renang tanpa jam, langkah dari pedometer', 
 
     expect(jam.status).toBe(201);
 
-    const bmr = jam.body.data.bmr_kcal as number;
+    // bmr_kcal menyimpan istirahat versi jam (BMR x 1,2); hitungan memakai BMR.
+    const bmr = bmrUji;
+    expect(jam.body.data.bmr_kcal).toBe(Math.round(bmr * FAKTOR_ISTIRAHAT_JAM));
 
     const ringkasan = await request(app)
       .get('/api/summary/daily')
@@ -426,7 +436,7 @@ describe('hari jalan kaki pakai jam, renang tanpa jam, langkah dari pedometer', 
         grossWorkoutMinutes: 30,
         untrackedGrossWorkoutMinutes: 0,
       },
-      { total_kcal: bmr + 420, active_kcal: 420 },
+      { total_kcal: Math.round(bmr * FAKTOR_ISTIRAHAT_JAM) + 420, active_kcal: 420 },
     );
     // Bagian jam = jalan 180 saja: 420 tidak melebihi bagian gerak jalan
     // ditambah ruang gerak harian.

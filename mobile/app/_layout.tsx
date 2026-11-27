@@ -17,6 +17,7 @@ import { KeyboardProvider } from 'react-native-keyboard-controller';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { colors } from '@/constants/colors';
+import { useHealthConnectAutoSync } from '@/hooks/useHealthConnectSync';
 import { usePushToken } from '@/hooks/usePushToken';
 import { queryClient } from '@/lib/query';
 import { useAuthStore } from '@/stores/auth.store';
@@ -73,6 +74,10 @@ const RootNavigator = () => {
   // Baru didaftarkan setelah user masuk, permintaan token butuh Authorization,
   // dan meminta izin notifikasi di layar login akan terasa memaksa.
   usePushToken(status === 'authenticated');
+
+  // Data jam lewat Health Connect cuma bisa dibaca di HP, jadi disinkron saat
+  // app dibuka dan kembali ke depan. Diam saja kalau belum disambungkan.
+  useHealthConnectAutoSync(status === 'authenticated');
 
   useEffect(() => {
     if (siap) void SplashScreen.hideAsync();

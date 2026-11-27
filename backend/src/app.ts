@@ -11,6 +11,7 @@ import bodyPhotosRoutes from './modules/body-photos/body-photos.routes.js';
 import foodRoutes from './modules/food/food.routes.js';
 import filesRoutes from './modules/files/files.routes.js';
 import goalsRoutes from './modules/goals/goals.routes.js';
+import healthConnectRoutes from './modules/health-connect/health-connect.routes.js';
 import measurementsRoutes from './modules/measurements/measurements.routes.js';
 import moodRoutes from './modules/mood/mood.routes.js';
 import notificationsRoutes from './modules/notifications/notifications.routes.js';
@@ -88,6 +89,7 @@ export const createApp = (): Express => {
   app.use('/api/weight', weightRoutes);
   app.use('/api/steps', stepsRoutes);
   app.use('/api/device-energy', deviceEnergyRoutes);
+  app.use('/api/health-connect', healthConnectRoutes);
   app.use('/api/water', waterRoutes);
   app.use('/api/sleep', sleepRoutes);
   app.use('/api/sick-periods', sickPeriodsRoutes);

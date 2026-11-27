@@ -532,7 +532,7 @@ describe('dailyCaloriesOut', () => {
     });
 
     // PAL partisi (350 + 96 + 994 x 1,6) / 1.440 = 1,4142. Ruang gerak
-    // 1.866 x 0,2 x 994 / 1.440 = 258, jadi 367 - 258 - 250 di bawah nol.
+    // 1.866 x 0,4 x 994 / 1.440 = 515, jadi 367 - 515 - 250 di bawah nol.
     expect(hasil.baseline).toBe(2639);
     expect(hasil.calories_out).toBe(2639 + 250);
     expect(hasil.source).toBe('device');
@@ -564,6 +564,8 @@ describe('dailyCaloriesOut', () => {
   /**
    * Jalan kecil sepanjang hari sudah dibayar PAR 1,6, jadi cuma kelebihan aktif
    * jam di atas ruang itu yang ditambahkan. Versi lama menambahkan 600 penuh.
+   * Ruangnya diukur dari 1,2, titik nol kalori aktif jam Huawei: dengan 1,4
+   * (sampai backend 0.14.0) tambahannya 351.
    */
   it('cuma aktif jam yang MELEBIHI ruang gerak pekerjaan yang ditambahkan', () => {
     const hasil = dailyCaloriesOut({
@@ -574,10 +576,10 @@ describe('dailyCaloriesOut', () => {
       device: { total_kcal: 2466, active_kcal: 600 },
     });
 
-    // 8 jam tidur: PAL 1,4, baseline 2.612. Ruang 1.866 x 0,2 x 960 / 1.440 = 249.
+    // 8 jam tidur: PAL 1,4, baseline 2.612. Ruang 1.866 x 0,4 x 960 / 1.440 = 498.
     expect(hasil.baseline).toBe(2612);
-    expect(hasil.device_active_kcal).toBe(351);
-    expect(hasil.calories_out).toBe(2612 + 351);
+    expect(hasil.device_active_kcal).toBe(102);
+    expect(hasil.calories_out).toBe(2612 + 102);
   });
 
   it('ruang gerak ikut PAR pekerjaannya: kerja berat sudah membayar lebih banyak gerak', () => {
@@ -590,7 +592,7 @@ describe('dailyCaloriesOut', () => {
       device: { total_kcal: 2466, active_kcal: 600 },
     });
 
-    // Ruang 1.866 x (2,05 - 1,4) x 960 / 1.440 = 809, di atas 600.
+    // Ruang 1.866 x (2,05 - 1,2) x 960 / 1.440 = 1.057, di atas 600.
     expect(hasil.device_active_kcal).toBe(0);
     expect(hasil.calories_out).toBe(hasil.baseline);
   });
@@ -613,9 +615,12 @@ describe('dailyCaloriesOut', () => {
     expect(hasil.calories_out).toBeGreaterThan(2500);
   });
 
-  it('angka TOTAL jam diubah dulu jadi aktif dengan mengurangkan BMR', () => {
-    expect(activeKcalFromDevice({ total_kcal: 2233, active_kcal: null }, 1866)).toBe(367);
-    // Tidak pernah negatif walau total di bawah BMR versi aplikasi.
+  it('angka TOTAL jam diubah dulu jadi aktif dengan mengurangkan BMR x 1,2', () => {
+    // 2.606 - 1.866 x 1,2 = 367. Jam Huawei menghitung totalnya dari aktif +
+    // BMR x 1,2, jadi mengurangkan BMR saja melebihkan aktifnya 373 kkal.
+    expect(activeKcalFromDevice({ total_kcal: 2606, active_kcal: null }, 1866)).toBe(367);
+    // Tidak pernah negatif walau total di bawah istirahat versi jam.
+    expect(activeKcalFromDevice({ total_kcal: 2233, active_kcal: null }, 1866)).toBe(0);
     expect(activeKcalFromDevice({ total_kcal: 1800, active_kcal: null }, 1866)).toBe(0);
     expect(activeKcalFromDevice({ total_kcal: 2233, active_kcal: 120 }, 1866)).toBe(120);
   });
@@ -702,8 +707,8 @@ describe('kalori total dari jam (MANUAL)', () => {
       device: { total_kcal: 2300, active_kcal: 400 },
     });
 
-    // Bagian gerak sesi 360 - 1.876 x 45 / 1.440 = 301, ruang 254: aktif 400
-    // sudah tertutup, jam tidak menambah.
+    // Bagian gerak sesi 360 - 1.876 x 1,2 x 45 / 1.440 = 290, ruang
+    // 1.876 x 0,4 x 975 / 1.440 = 508: aktif 400 sudah tertutup, jam tidak menambah.
     expect(hasil.baseline).toBe(2580);
     expect(hasil.device_active_kcal).toBe(360);
     expect(hasil.calories_out).toBe(2580 + 360);
@@ -716,9 +721,9 @@ describe('kalori total dari jam (MANUAL)', () => {
       device: { total_kcal: 2800, active_kcal: 900 },
     });
 
-    // 900 - 254 - 301 = 345 kkal gerak di luar sesi dan di luar ruang.
-    expect(hasil.device_active_kcal).toBe(360 + 345);
-    expect(hasil.calories_out).toBe(2580 + 360 + 345);
+    // 900 - 508 - 290 = 102 kkal gerak di luar sesi dan di luar ruang.
+    expect(hasil.device_active_kcal).toBe(360 + 102);
+    expect(hasil.calories_out).toBe(2580 + 360 + 102);
   });
 
   it('hari berangka jam: sesi TANPA jam dijumlah dan menitnya keluar dari partisi', () => {
@@ -726,10 +731,10 @@ describe('kalori total dari jam (MANUAL)', () => {
     const hasil = dailyCaloriesOut({
       ...dasar,
       ...workoutDayTotals([renang]),
-      device: { total_kcal: 2300, active_kcal: 400 },
+      device: { total_kcal: 2900, active_kcal: 654 },
     });
 
-    // Tidak ada sesi terekam, jadi cuma ruang gerak 254 yang dikurangkan.
+    // Tidak ada sesi terekam, jadi cuma ruang gerak 508 yang dikurangkan.
     expect(hasil.baseline).toBe(2580);
     expect(hasil.device_active_kcal).toBe(146);
     expect(hasil.workout_calories).toBe(360);

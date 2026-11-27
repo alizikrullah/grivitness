@@ -8,9 +8,10 @@ import { todayWIB } from '@/utils/date';
 /**
  * Diisi SALAH SATU, tergantung angka apa yang ditampilkan perangkatnya.
  *
- * Banyak jam tangan hanya punya kalori aktif. Untuk itu backend menambahkan BMR
- * user, karena kalori aktif memang mengukur pengeluaran di ATAS istirahat
- * sehingga metabolisme basalnya justru bagian yang belum terhitung.
+ * Banyak jam tangan hanya punya kalori aktif. Untuk itu backend menambahkan
+ * istirahat versi jam (BMR x 1,2, cara jam Huawei), karena kalori aktif
+ * mengukur pengeluaran di ATAS istirahat itu sehingga justru bagian itu yang
+ * belum terhitung.
  */
 export interface DeviceEnergyInput {
   /** Kalori total sehari, sudah termasuk metabolisme istirahat. */

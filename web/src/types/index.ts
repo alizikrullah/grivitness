@@ -507,7 +507,10 @@ export interface DeviceEnergyLog {
   total_kcal: number;
   /** Kalori aktif apa adanya dari perangkat. Null kalau user memasukkan total. */
   active_kcal: number | null;
-  /** BMR yang ditambahkan untuk memperoleh total. Null kalau user memasukkan total. */
+  /**
+   * Istirahat versi jam (BMR x 1,2) yang ditambahkan untuk memperoleh total;
+   * baris sebelum backend 0.15.0 berisi BMR saja. Null kalau user memasukkan total.
+   */
   bmr_kcal: number | null;
   source: string | null;
   notes: string | null;

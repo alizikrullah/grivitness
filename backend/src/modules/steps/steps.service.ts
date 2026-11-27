@@ -39,6 +39,31 @@ export const create = async (userId: string, data: CreateStepsDto): Promise<Step
   return log;
 };
 
+/**
+ * Langkah dari jam lewat sinkron Health Connect.
+ *
+ * Menimpa angka hari itu: pemiliknya memutuskan langkah ikut angka jam, jadi
+ * isian manual untuk hari yang sama kalah. Tidak menyentuh streak, karena
+ * streak dihitung dari user yang mencatat, bukan dari app yang dibuka.
+ */
+export const saveFromDevice = async (
+  userId: string,
+  date: string,
+  steps: number,
+  ada: StepLogRecord | null,
+  metrics: UserMetrics,
+): Promise<StepLogRecord> => {
+  const repo = forUser(userId);
+  return ada
+    ? repo.update('step_logs', ada.id, { steps, ...turunan(steps, metrics) })
+    : repo.create('step_logs', {
+        steps,
+        ...turunan(steps, metrics),
+        logged_at: date,
+        user_date_key: dailyKey(userId, date),
+      });
+};
+
 export const getByDate = async (userId: string, date: string): Promise<StepLogRecord | null> =>
   forUser(userId).findOne('step_logs', {
     filter: { logged_at: { _eq: date } },

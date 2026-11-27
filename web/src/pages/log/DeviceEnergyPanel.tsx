@@ -48,8 +48,15 @@ type Jenis = (typeof JENIS)[number];
  * pekerjaan dan gerak sesi yang terekam jam (dailyCaloriesOut di backend).
  * Versi pertama memakai angka jam sebagai PENGGANTI rumus, backend 0.8.0
  * sampai 0.13.0 menambahkannya penuh dan jalan kecil terbayar dua kali. Angka total jam
- * diubah jadi aktif di backend: total dikurangi BMR.
+ * diubah jadi aktif di backend: total dikurangi istirahat versi jam, BMR x 1,2.
  */
+
+/**
+ * Istirahat versi jam: BMR x 1,2, cara jam Huawei menghitung angka totalnya
+ * (FAKTOR_ISTIRAHAT_JAM di backend, utils/calories.ts). Cermin backend, cuma
+ * untuk pratinjau sebelum disimpan. Padanan layar mobile.
+ */
+const FAKTOR_ISTIRAHAT_JAM = 1.2;
 export const DeviceEnergyPanel = () => {
   /** Tanggal yang sedang dilihat. Bawaannya hari ini. */
   const [tanggal, setTanggal] = useTanggalLog();
@@ -135,7 +142,7 @@ export const DeviceEnergyPanel = () => {
     if (!angkaValid) return null;
     if (pakaiAktif) return angka;
     if (bmr === null) return null;
-    return Math.max(angka - Math.round(bmr), 0);
+    return Math.max(angka - Math.round(bmr * FAKTOR_ISTIRAHAT_JAM), 0);
   })();
 
   const simpan = () => {
@@ -237,8 +244,8 @@ export const DeviceEnergyPanel = () => {
                 <div className="stack-sm">
                   <Row label="Total dari jam" value={thousands(angka) + ' kkal'} />
                   <Row
-                    label="Dikurangi metabolisme istirahat (BMR)"
-                    value={thousands(Math.round(bmr)) + ' kkal'}
+                    label="Dikurangi istirahat versi jam (BMR × 1,2)"
+                    value={thousands(Math.round(bmr * FAKTOR_ISTIRAHAT_JAM)) + ' kkal'}
                   />
                   <Row
                     label="Kalori aktif"

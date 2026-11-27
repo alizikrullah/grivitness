@@ -32,6 +32,7 @@ import { useSetFoodDayStatus } from '@/services/food.service';
 import { useDailyOverview, useDailySummary, useStreak } from '@/services/misc.service';
 import { useProfile } from '@/services/users.service';
 import { useAuthStore } from '@/stores/auth.store';
+import { useHealthConnectStore } from '@/stores/health-connect.store';
 import { greeting, longDate, shiftDays, todayWIB } from '@/utils/date';
 import { duration, initials, kg, thousands, volume } from '@/utils/format';
 
@@ -69,6 +70,9 @@ export default function HomeScreen() {
   const data = summary.data;
 
   const segarkan = () => {
+    // Data jam dari Health Connect ikut ditarik; begitu masuk, ringkasan
+    // disegarkan lagi oleh store-nya.
+    void useHealthConnectStore.getState().sinkron({ paksa: true });
     void summary.refetch();
     void ringkasKemarin.refetch();
     void overview.refetch();
