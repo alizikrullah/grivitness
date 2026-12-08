@@ -1,0 +1,50 @@
+.privacy {
+  min-height: 100%;
+  display: flex;
+  justify-content: center;
+  padding: var(--space-2xl) var(--space-lg);
+  background: var(--bg);
+}
+
+.privacy-panel {
+  width: 100%;
+  max-width: 720px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-lg);
+}
+
+.privacy-brand {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  margin-bottom: var(--space-md);
+}
+
+.privacy-mark {
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-md);
+}
+
+.privacy-section {
+  padding-bottom: var(--space-md);
+}
+
+.privacy-list {
+  padding-left: var(--space-lg);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+}
+
+.privacy-divider {
+  border: none;
+  border-top: 1px solid var(--border);
+  margin: var(--space-xl) 0;
+}
+
+.privacy-link {
+  color: var(--primary);
+  text-decoration: underline;
+}

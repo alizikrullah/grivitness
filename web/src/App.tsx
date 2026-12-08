@@ -32,6 +32,9 @@ const ProfilePage = lazy(() =>
 const CalorieHistoryPage = lazy(() =>
   import('@/pages/CalorieHistoryPage').then((m) => ({ default: m.CalorieHistoryPage })),
 );
+const PrivacyPolicyPage = lazy(() =>
+  import('@/pages/PrivacyPolicyPage').then((m) => ({ default: m.PrivacyPolicyPage })),
+);
 
 /**
  * Gerbang autentikasi.
@@ -61,6 +64,15 @@ const Isi = () => {
     <Routes>
       <Route path="/login" element={<AuthPage mode="login" />} />
       <Route path="/register" element={<AuthPage mode="register" />} />
+      {/* Publik, di luar gerbang auth — dibutuhkan reviewer Huawei Health Kit */}
+      <Route
+        path="/privacy-policy"
+        element={
+          <Suspense fallback={<Loading />}>
+            <PrivacyPolicyPage />
+          </Suspense>
+        }
+      />
 
       <Route element={<Terlindungi />}>
         <Route element={<AppLayout />}>

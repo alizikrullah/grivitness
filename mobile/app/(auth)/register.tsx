@@ -2,7 +2,7 @@ import { Image } from 'expo-image';
 import { Link } from 'expo-router';
 import { EnvelopeSimpleIcon, LockKeyIcon, UserIcon } from 'phosphor-react-native';
 import { useRef, useState } from 'react';
-import { StyleSheet, type TextInput, View } from 'react-native';
+import { Linking, StyleSheet, type TextInput, View } from 'react-native';
 
 import { Button, ErrorNote, Input, Screen, Text } from '@/components/ui';
 import { HeroTitle } from '@/components/ui/HeroTitle';
@@ -15,6 +15,9 @@ import logoMark from '../../assets/logo-mark.png';
 
 /** Sama dengan batas di backend: bcrypt hanya membaca 72 byte pertama. */
 const PANJANG_MIN = 8;
+
+/** Sama persis dengan halaman di web/src/pages/PrivacyPolicyPage.tsx. */
+const PRIVACY_POLICY_URL = 'https://grivitness.pages.dev/privacy-policy';
 
 export default function RegisterScreen() {
   const register = useAuthStore((s) => s.register);
@@ -103,6 +106,18 @@ export default function RegisterScreen() {
           disabled={!bisaKirim}
           size="lg"
         />
+
+        <Text variant="caption" tone="tertiary" align="center">
+          Dengan membuat akun, kamu menyetujui{' '}
+          <Text
+            variant="caption"
+            tone="accent"
+            onPress={() => void Linking.openURL(PRIVACY_POLICY_URL).catch(() => {})}
+          >
+            Kebijakan Privasi
+          </Text>{' '}
+          kami.
+        </Text>
       </View>
 
       <View style={styles.footer}>
