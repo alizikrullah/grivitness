@@ -35,6 +35,9 @@ const CalorieHistoryPage = lazy(() =>
 const PrivacyPolicyPage = lazy(() =>
   import('@/pages/PrivacyPolicyPage').then((m) => ({ default: m.PrivacyPolicyPage })),
 );
+const TermsOfServicePage = lazy(() =>
+  import('@/pages/TermsOfServicePage').then((m) => ({ default: m.TermsOfServicePage })),
+);
 
 /**
  * Gerbang autentikasi.
@@ -70,6 +73,14 @@ const Isi = () => {
         element={
           <Suspense fallback={<Loading />}>
             <PrivacyPolicyPage />
+          </Suspense>
+        }
+      />
+      <Route
+        path="/terms-of-service"
+        element={
+          <Suspense fallback={<Loading />}>
+            <TermsOfServicePage />
           </Suspense>
         }
       />

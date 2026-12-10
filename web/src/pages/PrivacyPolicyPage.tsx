@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 
 import logoMark from '@/assets/logo-mark.png';
-import './PrivacyPolicyPage.css';
+import './LegalPage.css';
 
 /**
  * Halaman publik, sengaja di luar AppLayout dan gerbang auth (lihat App.tsx).

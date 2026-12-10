@@ -18,6 +18,8 @@ const PANJANG_MIN = 8;
 
 /** Sama persis dengan halaman di web/src/pages/PrivacyPolicyPage.tsx. */
 const PRIVACY_POLICY_URL = 'https://grivitness.pages.dev/privacy-policy';
+/** Sama persis dengan halaman di web/src/pages/TermsOfServicePage.tsx. */
+const TERMS_OF_SERVICE_URL = 'https://grivitness.pages.dev/terms-of-service';
 
 export default function RegisterScreen() {
   const register = useAuthStore((s) => s.register);
@@ -109,6 +111,14 @@ export default function RegisterScreen() {
 
         <Text variant="caption" tone="tertiary" align="center">
           Dengan membuat akun, kamu menyetujui{' '}
+          <Text
+            variant="caption"
+            tone="accent"
+            onPress={() => void Linking.openURL(TERMS_OF_SERVICE_URL).catch(() => {})}
+          >
+            Syarat &amp; Ketentuan
+          </Text>{' '}
+          dan{' '}
           <Text
             variant="caption"
             tone="accent"
